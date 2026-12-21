@@ -1,0 +1,6 @@
+{
+  "name": "LocalProxy Console",
+  "description": "Configure, simulate, and export a single-port Python asyncio HTTP/HTTPS/SOCKS5 local proxy with round-robin upstream rotation and JSON configuration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

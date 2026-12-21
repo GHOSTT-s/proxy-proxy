@@ -1,0 +1,280 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private account record for an authenticated LocalProxy Console user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified account email address (PII, owner-only)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional profile photo URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "ProxyConfigRecord": {
+      "title": "Proxy Configuration",
+      "description": "Private saved LocalProxy Console configuration belonging to a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this saved proxy configuration."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Human-readable name for this configuration profile."
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253,
+          "description": "Local bind host (default 127.0.0.1)."
+        },
+        "port": {
+          "type": "number",
+          "description": "TCP listening port (1-65535)."
+        },
+        "authEnabled": {
+          "type": "boolean",
+          "description": "Whether proxy username/password authentication is required."
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional proxy authentication username."
+        },
+        "password": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional proxy authentication password."
+        },
+        "timeoutSeconds": {
+          "type": "number",
+          "description": "Socket timeout in seconds (3-120)."
+        },
+        "logLevel": {
+          "type": "string",
+          "enum": ["DEBUG", "INFO", "WARNING", "ERROR"],
+          "description": "Python logging verbosity level."
+        },
+        "configFileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Output JSON configuration filename."
+        },
+        "fallbackToDirect": {
+          "type": "boolean",
+          "description": "Allow direct connections when no upstream proxy is enabled."
+        },
+        "upstreams": {
+          "type": "array",
+          "description": "Bounded list of upstream proxy entries (maximum 25)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the configuration was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the configuration was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "host",
+        "port",
+        "authEnabled",
+        "username",
+        "password",
+        "timeoutSeconds",
+        "logLevel",
+        "configFileName",
+        "fallbackToDirect",
+        "upstreams",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserDirectoryEntry": {
+      "title": "User Directory Entry",
+      "description": "Admin-visible usage and sign-in record for each authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Google email address."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional avatar URL."
+        },
+        "signInCount": {
+          "type": "number",
+          "description": "Total recorded sign-ins for this user."
+        },
+        "downloadCount": {
+          "type": "number",
+          "description": "Total script or setup kit downloads by this user."
+        },
+        "lastAction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Most recent action taken in the app."
+        },
+        "firstSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's first sign-in."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's latest activity."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "signInCount",
+        "downloadCount",
+        "lastAction",
+        "firstSeenAt",
+        "lastSeenAt"
+      ]
+    },
+    "LoginEvent": {
+      "title": "Login Event",
+      "description": "Append-only sign-in or download event visible exclusively to the admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who triggered this event."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Google email address."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional avatar URL."
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["sign_in", "download"],
+          "description": "Category of recorded activity event."
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Short description of the login or download action."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the event occurred."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "eventType",
+        "detail",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile containing PII, strictly owner-only."
+    },
+    "/users/{userId}/proxyConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/ProxyConfigRecord" },
+      "description": "Private saved proxy configurations belonging exclusively to userId."
+    },
+    "/userDirectory/{userId}": {
+      "schema": { "$ref": "#/entities/UserDirectoryEntry" },
+      "description": "Admin-readable directory of users and usage counts; users may only update their own entry."
+    },
+    "/loginEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/LoginEvent" },
+      "description": "Append-only log of every sign-in and download; readable exclusively by admin."
+    }
+  }
+}

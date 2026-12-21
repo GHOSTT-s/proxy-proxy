@@ -1,0 +1,239 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'kelvinnanasarpong431@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Validation Blueprints (synchronized with firebase-blueprint.json) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'email', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUpstreamsList(upstreams) {
+      return upstreams is list
+        && upstreams.size() <= 25
+        && (upstreams.size() == 0 || upstreams[0] is map);
+    }
+
+    function isValidProxyConfig(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'host', 'port', 'authEnabled', 'username', 'password',
+          'timeoutSeconds', 'logLevel', 'configFileName', 'fallbackToDirect',
+          'upstreams', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'host', 'port', 'authEnabled', 'username', 'password',
+          'timeoutSeconds', 'logLevel', 'configFileName', 'fallbackToDirect',
+          'upstreams', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.host is string && data.host.size() >= 1 && data.host.size() <= 253
+        && (data.port is int || data.port is float) && data.port >= 1 && data.port <= 65535
+        && data.authEnabled is bool
+        && data.username is string && data.username.size() <= 64
+        && data.password is string && data.password.size() <= 128
+        && (data.timeoutSeconds is int || data.timeoutSeconds is float)
+        && data.timeoutSeconds >= 3 && data.timeoutSeconds <= 120
+        && data.logLevel is string && data.logLevel in ['DEBUG', 'INFO', 'WARNING', 'ERROR']
+        && data.configFileName is string && data.configFileName.size() >= 1 && data.configFileName.size() <= 80
+        && data.fallbackToDirect is bool
+        && isValidUpstreamsList(data.upstreams)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserDirectoryEntry(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'email', 'signInCount', 'downloadCount',
+          'lastAction', 'firstSeenAt', 'lastSeenAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'photoUrl', 'signInCount',
+          'downloadCount', 'lastAction', 'firstSeenAt', 'lastSeenAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512))
+        && (data.signInCount is int || data.signInCount is float)
+        && data.signInCount >= 0 && data.signInCount <= 1000000
+        && (data.downloadCount is int || data.downloadCount is float)
+        && data.downloadCount >= 0 && data.downloadCount <= 1000000
+        && data.lastAction is string && data.lastAction.size() >= 1 && data.lastAction.size() <= 120
+        && data.firstSeenAt is timestamp
+        && data.lastSeenAt is timestamp;
+    }
+
+    function isValidLoginEvent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'email', 'eventType', 'detail', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'photoUrl', 'eventType', 'detail', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512))
+        && data.eventType is string && data.eventType in ['sign_in', 'download']
+        && data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /admins/{adminUid} (read own marker only; writes disabled via client SDK) ---
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) && isValidId(adminUid);
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: /users/{userId}/profile/{profileId} (PII, owner or admin) ---
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isValidId(userId) && isValidId(profileId)
+        && (isOwner(userId) || isAdmin())
+        && (resource == null || existing().ownerId == userId);
+
+      allow list: if (isOwner(userId) || isAdmin()) && existing().ownerId == userId;
+
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(profileId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(profileId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoUrl', 'updatedAt'
+        ]);
+
+      allow delete: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(profileId)
+        && existing().ownerId == userId;
+    }
+
+    // --- Collection: /users/{userId}/proxyConfigs/{configId} (owner-only saved configs) ---
+    match /users/{userId}/proxyConfigs/{configId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(configId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(configId)
+        && isValidProxyConfig(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(configId)
+        && isValidProxyConfig(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'host', 'port', 'authEnabled', 'username', 'password',
+          'timeoutSeconds', 'logLevel', 'configFileName', 'fallbackToDirect',
+          'upstreams', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(configId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection: /userDirectory/{userId} (owner logs own activity; ONLY admin can list all users) ---
+    match /userDirectory/{userId} {
+      allow get: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && (resource == null || existing().ownerId == userId);
+
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) && isValidId(userId)
+        && isValidUserDirectoryEntry(incoming(), userId)
+        && incoming().firstSeenAt == request.time
+        && incoming().lastSeenAt == request.time
+        && incoming().signInCount <= 1
+        && incoming().downloadCount == 0;
+
+      allow update: if isOwner(userId) && isValidId(userId)
+        && isValidUserDirectoryEntry(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().firstSeenAt == existing().firstSeenAt
+        && incoming().lastSeenAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoUrl', 'signInCount',
+          'downloadCount', 'lastAction', 'lastSeenAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- Collection: /loginEvents/{eventId} (append-only login log; ONLY admin can read/list/delete) ---
+    match /loginEvents/{eventId} {
+      allow get: if isAdmin() && isValidId(eventId);
+
+      allow list: if isAdmin();
+
+      allow create: if isVerified() && isValidId(eventId)
+        && isValidLoginEvent(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+  }
+}
